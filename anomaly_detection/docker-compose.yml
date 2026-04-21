@@ -1,0 +1,58 @@
+version: "3.9"
+
+# ==============================================================================
+# Enterprise Insider Threat Detection - Multi-container Orchestration
+# ==============================================================================
+#   api:       FastAPI + integrated HTML dashboard (port 8000)
+#   dashboard: Streamlit alternative UI (port 8501)
+#   db:        Optional Postgres instance (SQLite is used by default)
+# ==============================================================================
+
+services:
+  api:
+    build: .
+    image: insider-threat-detection:latest
+    container_name: itd_api
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./outputs:/app/outputs
+      - ./mlruns:/app/mlruns
+    command: uvicorn app:app --host 0.0.0.0 --port 8000
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    image: insider-threat-detection:latest
+    container_name: itd_dashboard
+    env_file:
+      - .env
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./outputs:/app/outputs
+      - ./mlruns:/app/mlruns
+    command: streamlit run dashboard.py --server.port 8501 --server.address 0.0.0.0
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    container_name: itd_postgres
+    environment:
+      POSTGRES_USER: itd
+      POSTGRES_PASSWORD: itd_password
+      POSTGRES_DB: itd
+    ports:
+      - "5432:5432"
+    volumes:
+      - itd_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  itd_pgdata:
