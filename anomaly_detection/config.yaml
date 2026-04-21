@@ -1,0 +1,155 @@
+# ==============================================================================
+# Enterprise Insider Threat Detection - Central Configuration
+# ==============================================================================
+# This file controls data generation, model hyperparameters, and all runtime
+# behavior of the anomaly detection pipeline. Values here are validated at
+# load-time by `config_loader.py` using Pydantic.
+# ==============================================================================
+
+# ---- Synthetic data generation ------------------------------------------------
+data:
+  n_rows: 10000          # Total number of log events to generate
+  n_employees: 5000      # Unique employees represented in the logs
+  anomaly_rate: 0.06     # 6% global anomaly rate
+  start_date: "2024-01-01"
+  end_date: "2024-12-31"
+  seed: 42
+  output_csv: "outputs/synthetic_logs.csv"
+
+# ---- Preprocessing -----------------------------------------------------------
+preprocessing:
+  batch_size: 5000
+  test_size: 0.25
+  random_state: 42
+  numeric_features:
+    - access_time_hour
+    - data_volume_MB
+    - records_count
+    - device_trust_score
+    - transaction_amount
+  categorical_features:
+    - role
+    - department
+    - system
+    - action_type
+    - file_type
+    - device_type
+    - region
+
+# ---- Feature engineering -----------------------------------------------------
+feature_engineering:
+  rolling_window_days: 7
+  interaction_features_count: 16
+
+# ---- Base models -------------------------------------------------------------
+models:
+  isolation_forest:
+    n_estimators: 200
+    max_samples: "auto"
+    contamination: 0.06
+    random_state: 42
+    n_jobs: -1
+  random_forest:
+    n_estimators: 300
+    max_depth: 20
+    class_weight: "balanced"
+    random_state: 42
+    n_jobs: -1
+
+# ---- Advanced models ---------------------------------------------------------
+advanced_models:
+  extended_isolation_forest:
+    n_estimators: 300
+    extension_level: 1
+    contamination: 0.06
+  lightgbm:
+    n_estimators: 400
+    learning_rate: 0.05
+    num_leaves: 63
+    max_depth: -1
+    min_child_samples: 20
+    subsample: 0.8
+    colsample_bytree: 0.8
+    random_state: 42
+  transformer:
+    seq_length: 10
+    d_model: 64
+    num_heads: 4
+    ff_dim: 128
+    num_layers: 2
+    dropout: 0.1
+    epochs: 20
+    batch_size: 32
+    learning_rate: 0.001
+  gnn:
+    hidden_channels: 32
+    out_channels: 16
+    num_layers: 3
+    epochs: 50
+    learning_rate: 0.01
+    dropout: 0.2
+  lof:
+    n_neighbors: 20
+    contamination: 0.06
+  ensemble_weights:
+    eif: 0.15
+    lightgbm: 0.25
+    transformer: 0.20
+    lof: 0.20
+    graph: 0.20
+
+# ---- Risk scoring ------------------------------------------------------------
+risk_scoring:
+  threshold: 0.5
+  priority_thresholds:
+    critical: 0.85
+    high: 0.70
+    medium: 0.50
+    low: 0.30
+  employee_score_weights:
+    max_score: 0.35
+    mean_score: 0.25
+    severe_count_ratio: 0.20
+    event_count_norm: 0.10
+    scenario_diversity: 0.10
+
+# ---- Drift monitoring --------------------------------------------------------
+drift:
+  psi_threshold: 0.2
+  ks_p_value: 0.05
+  reference_stats_path: "outputs/reference_stats.json"
+
+# ---- Storage -----------------------------------------------------------------
+paths:
+  output_dir: "outputs"
+  models_dir: "outputs/models"
+  logs_dir: "outputs/logs"
+  plots_dir: "outputs/plots"
+  db_url: "sqlite:///outputs/anomaly_detection.db"
+  mlflow_tracking_uri: "file:./mlruns"
+
+# ---- API / dashboard ---------------------------------------------------------
+api:
+  host: "0.0.0.0"
+  port: 8000
+  cors_origins:
+    - "*"
+  max_batch_size: 1000
+
+# ---- Notifications -----------------------------------------------------------
+notifications:
+  enabled: false
+  priority_trigger: "high"  # send alerts for high and critical only
+  smtp:
+    host: "smtp.gmail.com"
+    port: 587
+    use_tls: true
+  slack:
+    webhook_env: "SLACK_WEBHOOK_URL"
+
+# ---- Logging -----------------------------------------------------------------
+logging:
+  level: "INFO"
+  log_file: "outputs/logs/app.log"
+  max_bytes: 10485760    # 10 MB
+  backup_count: 5
